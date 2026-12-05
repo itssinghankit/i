@@ -1,8 +1,10 @@
 // Learnings: things you've learned, grouped into your own categories (e.g. Life, Communication).
 //   /learnCategories           list / create / rename / delete (deleting also removes its learnings)
 //   /learnCategories/reorder   { ids }   order of the categories
-//   /learnings                 list / create / update / delete; each has title, description, categoryId
+//   /learnings                 list / create / update / delete; each has title, description, categoryId,
+//                              and optionally bookId (learned from that book; ?bookId= lists a book's learnings)
 //   /learnings/reorder         { categoryId, ids }   order of the learnings inside one category
+//   /learnings/:id/explain     POST: Gemini explains it (summary, example, where it helps); saved as `explain`
 import { Router } from 'express';
 import { crudRouter } from './crud.js';
 import { wrap, bad } from '../lib/http.js';
@@ -35,8 +37,20 @@ export function learnCategoriesModule({ store }) {
   return r;
 }
 
-export function learningsModule({ store }) {
+export function learningsModule({ store, gemini }) {
   const r = Router();
+  // ✨ on a learning: Gemini explains it (in short, an example, where it helps). Saved on the learning as
+  // `explain`, so opening it again is instant; POST again to make a fresh one.
+  r.post('/:id/explain', wrap(async (req, res) => {
+    const l = await store.findOne('learnings', { _id: req.params.id });
+    if (!l) return res.status(404).json({ error: 'not found' });
+    const [category, book] = await Promise.all([
+      l.categoryId ? store.findOne('learnCategories', { _id: l.categoryId }) : null,
+      l.bookId ? store.findOne('books', { _id: l.bookId }) : null,
+    ]);
+    const text = await gemini.explainLearning(l, { category, book });
+    res.json(await store.update('learnings', { _id: l._id }, { explain: { text, generatedAt: Date.now(), model: gemini.model } }));
+  }));
   r.post('/reorder', wrap(async (req, res) => {
     const { categoryId, ids } = req.body || {};
     if (!categoryId || !Array.isArray(ids)) return bad(res, 'categoryId and ids are required');
@@ -44,14 +58,18 @@ export function learningsModule({ store }) {
     res.json((await store.find('learnings', { categoryId })).sort(byOrder));
   }));
   r.use(crudRouter(store, 'learnings', {
-    fields: ['title', 'description', 'categoryId', 'order'],
-    filters: { categoryId: String },
+    fields: ['title', 'description', 'categoryId', 'order', 'bookId'],
+    filters: { categoryId: String, bookId: String },
+    // Changing the words makes a saved ✨ explanation out of date: drop it (the next ✨ makes a fresh one).
+    prepare: (doc) => { if (doc.title !== undefined || doc.description !== undefined) doc.explain = null; },
     sort: byOrder,
     onCreate: async (doc) => {
       if (!doc.categoryId) throw Object.assign(new Error('categoryId is required'), { status: 400 });
       const cat = await store.findOne('learnCategories', { _id: doc.categoryId });
       if (!cat) throw Object.assign(new Error('category not found'), { status: 400 });
       doc.description = (doc.description || '').slice(0, 5000);
+      if (doc.bookId && !(await store.findOne('books', { _id: doc.bookId }))) throw Object.assign(new Error('book not found'), { status: 400 });
+      doc.bookId ||= null;
       doc.date = today();
       doc.createdAt = Date.now();
       doc.order ??= await store.count('learnings', { categoryId: doc.categoryId });

@@ -2,8 +2,8 @@ import { useEffect, useState } from 'react';
 import { m as motion, Reorder, AnimatePresence } from 'framer-motion';
 import ReorderRow from '../../components/ReorderRow.jsx';
 import { Plus, GripVertical, Minus, Trash2, Moon } from 'lucide-react';
-import { api, keepIfSame, mins, buzz, todayKey, fromKey } from '../../lib';
-import { Sheet, Empty, EMOJIS, MUSIC, COLORS, soft, spring, TimePicker, EmojiPicker, TimeOfDay } from '../../components';
+import { api, keepIfSame, mins, buzz, todayKey, fromKey, clockTime } from '../../lib';
+import { Sheet, Empty, EMOJIS, MUSIC, COLORS, soft, spring, TimePicker, EmojiPicker, TimeOfDay, SheetFoot } from '../../components';
 
 const DAY_SHORT = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 const ALL = [0, 1, 2, 3, 4, 5, 6];
@@ -131,7 +131,8 @@ function RoutineRow({ r, onEdit, onDrop }) {
       <div className="emoji" style={{ background: `${r.color}1f` }}>{r.emoji}</div>
       <button style={{ flex: 1, textAlign: 'left', minWidth: 0 }} onClick={onEdit}>
         <div className="title">{r.title}</div>
-        <div className="meta">{dayLabel(daysOf(r))}{r.holdsTodos ? ' · holds to-dos' : ''}</div>
+        {/* Which days it runs, then its time if it has one: "Every day · 7:00 – 8:00 AM" */}
+        <div className="meta">{dayLabel(daysOf(r))}{r.time ? ` · ${clockTime(r.time, r.minutes)}` : ''}{r.holdsTodos ? ' · holds to-dos' : ''}</div>
       </button>
       <span className="time-chip" style={{ background: `${r.color}1a`, color: r.color }}>{mins(r.minutes)}</span>
     </ReorderRow>
@@ -220,14 +221,14 @@ function RoutineEditor({ item, onClose, onSaved }) {
         {COLORS.map((c) => <button key={c} className={`swatch ${f.color === c ? 'on' : ''}`} style={{ background: c }} onClick={() => setF({ ...f, color: c })} aria-label={c} />)}
       </div>
 
-      <div style={{ marginTop: 22, display: 'grid', gap: 10 }}>
+      <SheetFoot style={{ display: 'grid', gap: 6 }}>
         <motion.button whileTap={{ scale: 0.97 }} className="primary-btn" onClick={save}>{isNew ? 'Add to routine' : 'Save changes'}</motion.button>
         {!isNew && (
           <button className="row" style={{ justifyContent: 'center', color: '#e11d48', fontWeight: 600, height: 44 }} onClick={remove}>
             <Trash2 size={16} /> Remove from routine
           </button>
         )}
-      </div>
+      </SheetFoot>
     </Sheet>
   );
 }

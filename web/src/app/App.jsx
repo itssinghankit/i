@@ -1,8 +1,8 @@
 import { memo, useCallback, useEffect, useRef, useState, lazy, Suspense } from 'react';
 import { m as motion, AnimatePresence } from 'framer-motion';
-import { Sun, Repeat, Flag, Ellipsis, BookOpen, Sprout, X, UserRound, ChevronRight, ChevronUp, Scale, Rocket, Lightbulb, GraduationCap, RotateCcw } from 'lucide-react';
-import { api, todayKey, addDays, fmt, buzz, mins, applyTheme } from '../lib';
-import { Sheet, spring, soft, useToast, EMOJIS, TimePicker, EmojiPicker } from '../components';
+import { Sun, Repeat, Flag, Ellipsis, BookOpen, Sprout, X, UserRound, ChevronRight, ChevronUp, Scale, Rocket, Lightbulb, Library, Clapperboard, GraduationCap, RotateCcw } from 'lucide-react';
+import { api, todayKey, addDays, fmt, buzz, mins, applyTheme, countTab } from '../lib';
+import { Sheet, spring, soft, useToast, EMOJIS, TimePicker, EmojiPicker, PullToRefresh } from '../components';
 import Home from '../features/today/TodayScreen.jsx';
 import WeeklyHabitSheet from '../features/habits/WeeklyHabitSheet.jsx';
 import AddTodoSheet from '../features/todos/AddTodoSheet.jsx';
@@ -15,16 +15,20 @@ const Resolutions = lazy(() => import('../features/goals/ResolutionsScreen.jsx')
 const NeedsWants = lazy(() => import('../features/goals/NeedsWantsScreen.jsx').then((m) => ({ default: memo(m.NeedsWants) })));
 const WantToBe = lazy(() => import('../features/goals/WantToBeScreen.jsx').then((m) => ({ default: memo(m.WantToBe) })));
 const Insights = lazy(() => import('../features/goals/InsightsScreen.jsx').then((m) => ({ default: memo(m.Insights) })));
+const Script = lazy(() => import('../features/script/ScriptScreen.jsx').then((m) => ({ default: memo(m.Script) })));
+const Books = lazy(() => import('../features/books/BooksScreen.jsx').then((m) => ({ default: memo(m.Books) })));
 
 const TABS = [
   { id: 'home', label: 'Today', icon: Sun },
   { id: 'routine', label: 'Routine', icon: Repeat },
   { id: 'learnings', label: 'Learn', icon: BookOpen },
-  { id: 'resolutions', label: 'Goals', icon: Flag },
+  { id: 'script', label: 'Script', icon: Clapperboard },
   { id: 'more', label: 'More', icon: Ellipsis },
 ];
 // short: what the More tab shows while you're on that page (the tab is narrow).
 const MORE = [
+  { id: 'books', label: 'Books', short: 'Books', icon: Library },
+  { id: 'resolutions', label: 'Goals', short: 'Goals', icon: Flag },
   { id: 'needs', label: 'Needs vs Wants', short: 'Needs', icon: Scale },
   { id: 'wantToBe', label: 'Who I want to be', short: 'Future', icon: Rocket },
   { id: 'insights', label: 'Insights', short: 'Insights', icon: Lightbulb },
@@ -37,9 +41,9 @@ const HOME_SHOWN = { zIndex: 2 };
 const HOME_HIDDEN = { zIndex: 0, contentVisibility: 'hidden' };
 const SCREEN_SHOWN = HOME_SHOWN;
 const SCREEN_HIDDEN = HOME_HIDDEN;
-const OTHER_SCREENS = ['routine', 'learnings', 'resolutions', 'needs', 'wantToBe', 'insights'];
+const OTHER_SCREENS = ['routine', 'learnings', 'script', 'books', 'resolutions', 'needs', 'wantToBe', 'insights'];
 
-const ORDER = ['home', 'routine', 'learnings', 'resolutions', 'needs', 'wantToBe', 'insights'];
+const ORDER = ['home', 'routine', 'learnings', 'script', 'books', 'resolutions', 'needs', 'wantToBe', 'insights'];
 
 export default function App({ user = null, onSignOut = null }) {
   const [screen, setScreen] = useState('home');
@@ -84,20 +88,27 @@ export default function App({ user = null, onSignOut = null }) {
     };
     onHash();
     window.addEventListener('hashchange', onHash);
-    window.iRefresh = refresh; // Android calls this when the app comes back to the front
-    return () => window.removeEventListener('hashchange', onHash);
+    window.iRefresh = refresh; // Android calls this when the app comes back to the front, or the internet comes back
+    // Opened offline and the internet comes back while the app is open: reload everything.
+    window.addEventListener('online', refresh);
+    return () => { window.removeEventListener('hashchange', onHash); window.removeEventListener('online', refresh); };
   }, []);
 
-  const open = (id) => { buzz(8); setPrev(screen); setScreen(id); setMenu(false); setVisits((v) => ({ ...v, [id]: (v[id] || 0) + 1 })); };
+  // Every tab tap (bar or More menu) is also counted, in the real app only (see lib/usage.js).
+  const open = (id) => { buzz(8); countTab(id); setPrev(screen); setScreen(id); setMenu(false); setVisits((v) => ({ ...v, [id]: (v[id] || 0) + 1 })); };
   const dir = ORDER.indexOf(screen) >= ORDER.indexOf(prev) ? 1 : -1;
   // On a page from More, the More tab shows that page (icon + short name + a small up arrow).
   // Tapping any tab outside More switches back to "⋯ More".
   const moreItem = MORE.find((m) => m.id === screen);
   const activeTab = moreItem ? 'more' : screen;
+  // Pull to refresh: reloads the page you're on (its visit counter goes up, like switching to it again).
+  const getScroller = useCallback(() => (screen === 'home' ? homeScroll.current : scrollEls.current[screen]), [screen]);
+  const refreshCurrent = useCallback(() => setVisits((v) => ({ ...v, [screen]: (v[screen] || 0) + 1 })), [screen]);
 
   return (
     <div className="frame">
       <Blobs />
+      <PullToRefresh getScroller={getScroller} onRefresh={refreshCurrent} />
       {/* Soft fade behind the phone's status bar, so scrolled content doesn't clash with the clock */}
       <div className={`status-scrim ${scrolled ? 'on' : ''}`} />
       {/* Today stays alive while you visit other tabs (just hidden), so coming back is instant:
@@ -116,6 +127,8 @@ export default function App({ user = null, onSignOut = null }) {
             {id === 'resolutions' && <Resolutions refreshKey={keyFor('resolutions')} />}
             {id === 'needs' && <NeedsWants refreshKey={keyFor('needs')} />}
             {id === 'wantToBe' && <WantToBe onChanged={refresh} refreshKey={keyFor('wantToBe')} />}
+            {id === 'books' && <Books refreshKey={keyFor('books')} />}
+            {id === 'script' && <Script refreshKey={keyFor('script')} />}
             {id === 'insights' && <Insights onChanged={refresh} toast={setToast} active={screen === 'insights'} />}
           </Suspense>
         </div>

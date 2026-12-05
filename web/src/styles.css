@@ -129,6 +129,9 @@ input, textarea, select { font: inherit; color: inherit; }
 h1 { font-size: 28px; font-weight: 800; letter-spacing: -.02em; margin: 0; }
 h2 { font-size: 18px; font-weight: 700; letter-spacing: -.01em; margin: 0; }
 .section-label { font-size: 12px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--ink-3); margin: 22px 4px 10px; }
+/* A section heading with a button on the right (e.g. "Learnings from this book · 2   + Add"): both on one line, space below */
+.section-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 18px 0 12px; }
+.section-head .section-label { margin: 0 4px; }
 
 /* Round icon buttons, like "Today" < > in the screenshot */
 .icon-btn {
@@ -212,6 +215,10 @@ h2 { font-size: 18px; font-weight: 700; letter-spacing: -.01em; margin: 0; }
 :root[data-kb-live] .sheet { transition: none; }
 .sheet .grab { width: 44px; height: 5px; border-radius: 9px; background: var(--grab); margin: 0 auto; }
 .sheet .grab-zone { padding: 6px 0 16px; margin: -10px -20px 0; touch-action: none; cursor: grab; }
+/* Sheet top (grab bar, title, ✕) stays pinned while the content scrolls under it */
+.sheet-head { position: sticky; top: -10px; z-index: 3; margin: -10px calc(-20px - var(--safe-r)) 0 calc(-20px - var(--safe-l));
+  padding: 10px calc(20px + var(--safe-r)) 0 calc(20px + var(--safe-l)); background: var(--surface); border-radius: 30px 30px 0 0; }
+.sheet-head .grab-zone { margin-top: -10px; }
 .sheet-scrim { z-index: 40; }
 
 .input { width: 100%; height: 50px; border-radius: 14px; border: 1.5px solid var(--line); background: var(--soft); padding: 0 14px; font-size: 16px; outline: none; transition: border-color .2s, background .2s; }
@@ -318,3 +325,100 @@ h2 { font-size: 18px; font-weight: 700; letter-spacing: -.01em; margin: 0; }
 
 /* Day plan bar on Today: one piece per routine habit in its own colour, free time left empty */
 .plan-bar { display: flex; height: 14px; border-radius: 9px; overflow: hidden; margin-top: 12px; background: var(--soft); gap: 2px; }
+
+/* Pinned bottom of a sheet (SheetFoot): its main button stays in view; content scrolls under the fade.
+   The sheet's own bottom padding is pulled into it, so it sits right at the sheet's edge. */
+.sheet-foot { position: sticky; bottom: calc(-24px - var(--safe-b)); z-index: 3;
+  margin: 16px calc(-20px - var(--safe-r)) calc(-24px - var(--safe-b)) calc(-20px - var(--safe-l));
+  padding: 14px calc(20px + var(--safe-r)) calc(16px + var(--safe-b)) calc(20px + var(--safe-l));
+  background: linear-gradient(to bottom, rgba(0,0,0,0), var(--surface) 16px); }
+.sheet-foot .primary-btn { margin-top: 0 !important; }
+
+/* Full-screen page over the current tab (components/Page.jsx): book page, book summary */
+.page { position: absolute; inset: 0; background: var(--bg); display: flex; flex-direction: column; will-change: transform; }
+.page-bar { display: flex; align-items: center; gap: 10px; padding: calc(10px + var(--safe-t)) calc(14px + var(--safe-r)) 10px calc(14px + var(--safe-l)); }
+.page-title { flex: 1; min-width: 0; font-weight: 800; font-size: 17px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.page-body { flex: 1; overflow-y: auto; padding: 6px calc(18px + var(--safe-r)) calc(40px + var(--safe-b)) calc(18px + var(--safe-l)); }
+
+/* Books */
+.book-card { display: flex; gap: 14px; align-items: center; padding: 14px; width: 100%; text-align: left; }
+.book-spine { width: 52px; height: 68px; border-radius: 10px; display: grid; place-items: center; font-size: 26px; flex: none; color: #fff; box-shadow: inset -6px 0 0 rgba(0,0,0,.12); }
+.book-meta { font-size: 12.5px; color: var(--ink-3); margin-top: 3px; }
+.reading-chip { font-size: 11px; font-weight: 700; padding: 3px 8px; border-radius: 999px; background: var(--ok-bg); color: var(--ok); }
+.summary h3 { font-size: 16px; margin: 20px 0 8px; }
+.summary p { margin: 0 0 10px; line-height: 1.55; color: var(--ink-2); }
+.summary ul { margin: 0 0 10px; padding-left: 20px; color: var(--ink-2); line-height: 1.55; }
+.summary li { margin-bottom: 4px; }
+.summary strong { color: var(--ink); }
+
+/* Learning from a photo: tap the words you want */
+.ocr-line { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; padding: 6px 0; border-bottom: 1px dashed var(--line); }
+.ocr-word { padding: 6px 9px; border-radius: 10px; background: var(--soft); font-size: 15px; line-height: 1.2; border: 1.5px solid transparent; }
+.ocr-word.on { background: var(--tint); color: var(--violet); border-color: var(--violet-2); font-weight: 600; }
+.ocr-line-btn { font-size: 11px; font-weight: 700; color: var(--ink-3); width: 26px; height: 26px; border-radius: 8px; background: var(--soft); flex: none; }
+/* Pinned bottom of a full-screen page (e.g. the photo's Next button) */
+.page-foot { position: sticky; bottom: calc(-40px - var(--safe-b)); margin: 16px calc(-18px - var(--safe-r)) calc(-40px - var(--safe-b)) calc(-18px - var(--safe-l));
+  padding: 14px calc(18px + var(--safe-r)) calc(18px + var(--safe-b)) calc(18px + var(--safe-l)); background: linear-gradient(to bottom, rgba(0,0,0,0), var(--bg) 16px); z-index: 3; }
+
+/* Pull to refresh circle (components/PullToRefresh.jsx) */
+.ptr { position: absolute; left: 50%; top: calc(8px + var(--safe-t)); z-index: 18; width: 40px; height: 40px; border-radius: 50%;
+  display: grid; place-items: center; background: var(--surface); color: var(--ink-3); box-shadow: var(--shadow-lg);
+  opacity: 0; transform: translate(-50%, -44px); pointer-events: none; }
+.ptr.ready { color: var(--violet); }
+.ptr.spinning svg { animation: ptr-spin .8s linear infinite; }
+@keyframes ptr-spin { to { transform: rotate(360deg); } }
+
+/* Script page: boxes you swipe (left = delete, right = ✨ rewrite) */
+.script-canvas { min-height: calc(100vh - 110px); user-select: none; -webkit-user-select: none; padding-bottom: 120px; }
+.script-canvas textarea { user-select: text; -webkit-user-select: text; }
+.script-title { width: 100%; border: 0; outline: none; background: none; font: inherit; font-size: 26px; font-weight: 800; line-height: 1.25; color: var(--ink); resize: none; padding: 4px 2px; }
+.script-title::placeholder { color: var(--ink-4); }
+.sbox-wrap { position: relative; margin-bottom: 12px; }
+.sbox-under { position: absolute; inset: 0; display: flex; align-items: center; justify-content: space-between; padding: 0 18px; border-radius: 18px; pointer-events: none; }
+.sbox-hint { display: inline-flex; align-items: center; gap: 6px; font-weight: 700; font-size: 13px; }
+.sbox-hint.ai { color: var(--violet); }
+.sbox-hint.del { color: #e11d48; }
+.sbox { position: relative; background: var(--card); border: 1px solid var(--line); border-radius: 18px; padding: 12px 14px; box-shadow: var(--shadow); touch-action: pan-y; }
+.sbox.scene { background: rgba(124, 58, 237, .07); border: 1.5px dashed var(--violet-2); box-shadow: none; backdrop-filter: none; }
+.sbox-label { display: inline-flex; align-items: center; gap: 5px; font-size: 11px; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; color: var(--violet); margin-bottom: 4px; }
+.sbox-text { width: 100%; border: 0; outline: none; background: none; font: inherit; font-size: 16px; line-height: 1.55; color: var(--ink); resize: none; padding: 0; min-height: 26px; }
+.sbox.scene .sbox-text { font-style: italic; color: var(--ink-2); font-size: 15px; }
+.script-empty { text-align: center; padding: 40px 10px; color: var(--ink-2); }
+.undo-bar { position: absolute; left: 50%; bottom: calc(20px + var(--safe-b)); transform: translateX(-50%); z-index: 5; display: flex; align-items: center; gap: 16px;
+  background: var(--toast-bg); color: var(--toast-ink); padding: 10px 12px 10px 18px; border-radius: 999px; box-shadow: var(--shadow-lg); font-weight: 600; font-size: 14px; }
+.undo-bar button { color: var(--violet-2); font-weight: 800; padding: 4px 8px; }
+.sbox-quote { margin-top: 4px; padding: 10px 12px; border-left: 3px solid var(--violet-2); background: var(--soft); border-radius: 10px; white-space: pre-wrap; line-height: 1.5; }
+.rewrite-option { text-align: left; padding: 14px; width: 100%; }
+
+/* Dropdown (native select) that looks like our inputs, with its own arrow */
+.select-wrap { position: relative; }
+.select-wrap select { appearance: none; -webkit-appearance: none; padding-right: 40px; cursor: pointer; }
+.select-arrow { position: absolute; right: 14px; top: 50%; transform: translateY(-50%); pointer-events: none; }
+
+/* Book summary: where each section came from, and "+ Save" on suggested learnings */
+.src-tag { flex: none; font-size: 10.5px; font-weight: 700; padding: 3px 8px; border-radius: 999px; white-space: nowrap; }
+.src-tag.mine { background: var(--ok-bg); color: var(--ok); }
+.src-tag.web { background: rgba(56, 189, 248, .16); color: #0284c7; }
+.src-tag.ai { background: var(--tint); color: var(--violet); }
+.idea-row { display: flex; gap: 10px; align-items: center; padding: 8px 0; border-top: 1px dashed var(--line); }
+.idea-row:first-of-type { border-top: 0; }
+.idea-save { flex: none; gap: 4px; background: var(--tint); color: var(--violet); }
+.idea-saved { flex: none; display: inline-flex; align-items: center; gap: 4px; font-size: 12px; font-weight: 700; color: var(--ok); }
+
+/* Photo text picker (TextPicker.jsx): reads like the page; highlighted words look like a marker pen */
+.tp { touch-action: pan-y; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+.tp-p { margin: 10px 0; font-size: 17px; line-height: 1.75; color: var(--ink); }
+.tp-p.short { font-weight: 700; color: var(--ink-2); font-size: 15px; }
+.tp-w { padding: 3px 0; cursor: pointer; transition: background .08s; -webkit-box-decoration-break: clone; box-decoration-break: clone; }
+.tp-w.on { background: rgba(124, 58, 237, .28); color: var(--ink); }
+.tp-w.first { border-radius: 6px 0 0 6px; padding-left: 3px; margin-left: -3px; }
+.tp-w.last { border-radius: 0 6px 6px 0; }
+.tp-w.first.last { border-radius: 6px; }
+
+/* Rewrite sheet: the wish box, and the bottom button that splits into Generate + Cancel */
+.input.textarea.rewrite-ask { min-height: 50px; height: 50px; resize: none; padding-top: 13px; line-height: 1.4; }
+.rewrite-foot { display: grid; grid-template-columns: 1fr 0fr; column-gap: 0; transition: grid-template-columns .32s cubic-bezier(.2,.8,.2,1), column-gap .32s; }
+.rewrite-foot.two { grid-template-columns: 1fr 1fr; column-gap: 10px; }
+.rewrite-gen { min-width: 0; overflow: hidden; opacity: 0; transform: scale(.9); transition: opacity .25s, transform .32s cubic-bezier(.2,.8,.2,1); }
+.rewrite-foot.two .rewrite-gen { opacity: 1; transform: none; }
+.rewrite-gen .primary-btn { white-space: nowrap; box-shadow: none; } /* no glow: it would be cut off at the edge */

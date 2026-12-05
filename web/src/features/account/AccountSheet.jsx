@@ -5,11 +5,20 @@ import { api, getThemePref, setThemePref } from '../../lib';
 import { Sheet, Segmented } from '../../components';
 
 // Account: who is signed in, where the data lives, app version, and Sign out (with a confirm step).
+// Names for the "Most used tabs" list.
+const TAB_NAMES = { home: 'Today', routine: 'Routine', learnings: 'Learn', resolutions: 'Goals', books: 'Books', script: 'Script', needs: 'Needs vs Wants', wantToBe: 'Who I want to be', insights: 'Insights' };
+
 export default function Account({ open, onClose, user, onSignOut }) {
   const [confirm, setConfirm] = useState(false);
   const [health, setHealth] = useState(null);
   const [theme, setTheme] = useState(getThemePref);
-  useEffect(() => { if (open) { setConfirm(false); api.get('/health').then(setHealth).catch(() => setHealth(null)); } }, [open]);
+  const [usage, setUsage] = useState(null);
+  useEffect(() => {
+    if (!open) return;
+    setConfirm(false);
+    api.get('/health').then(setHealth).catch(() => setHealth(null));
+    api.get('/usage').then((u) => setUsage(u.tabs)).catch(() => setUsage(null));
+  }, [open]);
 
   const inApp = typeof window !== 'undefined' && !!window.Android;
   let appVersion = null;
@@ -35,6 +44,23 @@ export default function Account({ open, onClose, user, onSignOut }) {
       <div className="tiny faint" style={{ textAlign: 'center', margin: '8px 0 18px' }}>
         {inApp ? 'Also changes the home-screen widget. Auto follows your phone.' : 'Auto follows your device.'}
       </div>
+
+      {usage && Object.keys(usage).length > 0 && (
+        <>
+          <div className="section-label" style={{ marginTop: 0 }}>Most used tabs</div>
+          <div className="card" style={{ padding: '10px 14px', boxShadow: 'none', marginBottom: 18 }}>
+            {Object.entries(usage).sort((a, b) => b[1] - a[1]).slice(0, 8).map(([tab, n], i, all) => (
+              <div key={tab} className="row small" style={{ gap: 10, padding: '5px 0' }}>
+                <span style={{ width: 92, flex: 'none' }}>{TAB_NAMES[tab] || tab}</span>
+                <span style={{ flex: 1, height: 8, borderRadius: 9, background: 'var(--soft)', overflow: 'hidden' }}>
+                  <span style={{ display: 'block', height: '100%', width: `${(n / all[0][1]) * 100}%`, background: 'var(--grad)', borderRadius: 9 }} />
+                </span>
+                <span className="bold" style={{ width: 40, textAlign: 'right' }}>{n}</span>
+              </div>
+            ))}
+          </div>
+        </>
+      )}
 
       <div className="card list" style={{ boxShadow: 'none' }}>
         <Row icon={<ShieldCheck size={18} color="#16a34a" />} label="Signed in with" value={user ? 'Google' : '—'} />

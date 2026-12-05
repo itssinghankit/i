@@ -1,5 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Files the app may hand to Android's installer: only downloaded updates (cache/updates). -->
+<!-- Files the app shares with other apps: downloaded updates (to Android's installer, cache/updates)
+     and the camera's photo for "Learning from a photo" (the camera app writes it, cache/images). -->
 <paths>
     <cache-path name="updates" path="updates/" />
+    <cache-path name="images" path="images/" />
 </paths>

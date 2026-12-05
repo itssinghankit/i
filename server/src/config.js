@@ -16,5 +16,10 @@ export const config = {
   googleClientIds: (process.env.GOOGLE_CLIENT_ID || '').split(',').map((s) => s.trim()).filter(Boolean),
   // Long random secret that signs our login tokens. Required when sign-in is on.
   sessionSecret: process.env.SESSION_SECRET || '',
+  // Gemini (Google AI Studio key): book summaries and reading text from photos. Empty = those features say "not set".
+  geminiKey: process.env.GEMINI_API_KEY || '',
+  // Fast "Lite" models first; if one is busy or slow the next is tried (comma-separated list to change them).
+  geminiModel: process.env.GEMINI_MODEL || 'gemini-3.5-flash-lite',
+  geminiFallbackModels: (process.env.GEMINI_FALLBACK_MODELS || 'gemini-flash-lite-latest,gemini-3.1-flash-lite').split(',').map((s) => s.trim()).filter(Boolean),
 };
 config.authRequired = config.googleClientIds.length > 0;

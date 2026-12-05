@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { m as motion, AnimatePresence } from 'framer-motion';
 import { ChevronLeft, ChevronRight, Plus, Trash2, ArrowLeftRight, Star, Target } from 'lucide-react';
 import { api, keepIfSame, todayKey, buzz } from '../../lib';
-import { Check, Ring, Counter, Segmented, Sheet, Empty, EMOJIS, soft, TimePicker, EmojiPicker } from '../../components';
+import { Check, Ring, Counter, Segmented, Sheet, Empty, EMOJIS, soft, TimePicker, EmojiPicker, SheetFoot } from '../../components';
 
 import QuickAdd from './QuickAdd.jsx';
 
@@ -77,7 +77,7 @@ function AddNeedWant({ open, type, onClose, onSaved }) {
       <input className="input" inputMode="numeric" value={f.price} onChange={(e) => setF({ ...f, price: e.target.value.replace(/\D/g, '') })} placeholder="0" />
       <label className="field-label">Why / note</label>
       <input className="input" value={f.note} onChange={(e) => setF({ ...f, note: e.target.value })} placeholder="Optional" />
-      <motion.button whileTap={{ scale: 0.97 }} className="primary-btn" style={{ marginTop: 20 }} onClick={save}>Save</motion.button>
+      <SheetFoot><motion.button whileTap={{ scale: 0.97 }} className="primary-btn" onClick={save}>Save</motion.button></SheetFoot>
     </Sheet>
   );
 }

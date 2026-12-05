@@ -1,13 +1,18 @@
 // Learnings tab: titles grouped by category. Tap a title to open it; drag ⋮⋮ to reorder inside a category.
-import { useState } from 'react';
+// 📷 adds a learning from a photo; ✨ on an open learning explains it (Gemini); learnings can come from a book.
+import { useEffect, useState } from 'react';
 import { m as motion, Reorder } from 'framer-motion';
-import { Plus, Tags, ChevronRight } from 'lucide-react';
+import { Plus, Tags, ChevronRight, Camera } from 'lucide-react';
 import { Empty } from '../../components';
 import ReorderRow from '../../components/ReorderRow.jsx';
 import { useLearnings } from './useLearnings.js';
 import LearningSheet from './LearningSheet.jsx';
 import LearningEditor from './LearningEditor.jsx';
 import CategoriesSheet from './CategoriesSheet.jsx';
+import ExplainPage from './ExplainPage.jsx';
+import PhotoLearning from './PhotoLearning.jsx';
+import { booksApi } from '../books/api.js';
+import { keepIfSame } from '../../lib';
 
 export default function LearningsScreen({ refreshKey }) {
   const store = useLearnings(refreshKey);
@@ -16,9 +21,15 @@ export default function LearningsScreen({ refreshKey }) {
   const [openId, setOpenId] = useState(null);    // learning shown in the detail sheet
   const [editing, setEditing] = useState(null);  // null = closed, {} = new, learning = edit
   const [manage, setManage] = useState(false);
+  const [explainId, setExplainId] = useState(null); // learning shown on the ✨ page
+  const [photo, setPhoto] = useState(false);
+  const [books, setBooks] = useState([]);
+  useEffect(() => { booksApi.list().then(keepIfSame(setBooks)).catch(() => {}); }, [refreshKey]);
 
   const shown = (categories || []).filter((c) => filter === 'all' || c._id === filter);
   const open = learnings.find((l) => l._id === openId) || null;
+  const explaining = learnings.find((l) => l._id === explainId) || null;
+  const newIn = () => ({ categoryId: filter !== 'all' ? filter : categories[0]._id });
 
   return (
     <div>
@@ -27,10 +38,16 @@ export default function LearningsScreen({ refreshKey }) {
           <div className="small muted bold">What life taught me</div>
           <h1>Learnings</h1>
         </div>
-        <motion.button whileTap={{ scale: 0.88 }} className="icon-btn" style={{ width: 46, height: 46, background: 'var(--grad)', color: '#fff', border: 0 }}
-          onClick={() => (categories?.length ? setEditing({ categoryId: filter !== 'all' ? filter : categories[0]._id }) : setManage(true))} aria-label="Add learning">
-          <Plus size={22} />
-        </motion.button>
+        <div className="row" style={{ gap: 8 }}>
+          <motion.button whileTap={{ scale: 0.88 }} className="icon-btn" style={{ width: 46, height: 46 }}
+            onClick={() => (categories?.length ? setPhoto(true) : setManage(true))} aria-label="Add a learning from a photo">
+            <Camera size={20} />
+          </motion.button>
+          <motion.button whileTap={{ scale: 0.88 }} className="icon-btn" style={{ width: 46, height: 46, background: 'var(--grad)', color: '#fff', border: 0 }}
+            onClick={() => (categories?.length ? setEditing(newIn()) : setManage(true))} aria-label="Add learning">
+            <Plus size={22} />
+          </motion.button>
+        </div>
       </div>
 
       {/* Category filter chips + manage categories */}
@@ -72,12 +89,17 @@ export default function LearningsScreen({ refreshKey }) {
       })}
 
       <LearningSheet learning={open} category={open && categories?.find((c) => c._id === open.categoryId)}
+        book={open?.bookId && books.find((b) => b._id === open.bookId)} onExplain={() => setExplainId(open._id)}
         onClose={() => setOpenId(null)} onEdit={() => { setEditing(open); setOpenId(null); }}
         onDelete={async () => { await store.remove(open._id); setOpenId(null); }} />
-      <LearningEditor value={editing} categories={categories || []} onClose={() => setEditing(null)}
+      <LearningEditor value={editing} categories={categories || []} books={books} onClose={() => setEditing(null)}
+        title={editing?.fromPhoto ? 'Learning from a photo' : undefined}
         onSave={async (data) => { if (editing?._id) await store.edit(editing._id, data); else await store.add(data); setEditing(null); }}
         onNewCategory={() => { setEditing(null); setManage(true); }} />
       <CategoriesSheet open={manage} onClose={() => setManage(false)} store={store} />
+      <ExplainPage open={!!explaining} learning={explaining} onClose={() => setExplainId(null)} onUpdated={store.replace} />
+      <PhotoLearning open={photo} onClose={() => setPhoto(false)}
+        onNext={(text) => { setPhoto(false); setEditing({ ...newIn(), title: text, fromPhoto: true }); }} />
     </div>
   );
 }

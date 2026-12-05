@@ -25,6 +25,12 @@ function watchNewInputs(el) {
   return () => mo.disconnect();
 }
 
+// The sheet's main button(s) (Save, Add…): pinned to the bottom of the sheet, always visible while the
+// rest scrolls under a soft fade. Put it last inside a Sheet.
+export function SheetFoot({ children, style }) {
+  return <div className="sheet-foot" style={style}>{children}</div>;
+}
+
 export function Sheet({ open, onClose, children, title }) {
   const controls = useDragControls();
   const sheetRef = useRef(null);
@@ -52,13 +58,16 @@ export function Sheet({ open, onClose, children, title }) {
             onDragEnd={(_, info) => { if (info.offset.y > 110 || info.velocity.y > 600) onClose(); }}
           >
             {/* Drag down to close — only from this grab bar, so scrolling inside the sheet stays smooth */}
-            <div className="grab-zone" onPointerDown={(e) => controls.start(e)}><div className="grab" /></div>
-            {title && (
-              <div className="between" style={{ marginBottom: 14 }}>
-                <h2>{title}</h2>
-                <button className="icon-btn" style={{ width: 34, height: 34 }} onClick={onClose} aria-label="Close"><X size={18} /></button>
-              </div>
-            )}
+            {/* Pinned to the top while the sheet scrolls: grab bar, title and ✕ (like SheetFoot at the bottom) */}
+            <div className="sheet-head">
+              <div className="grab-zone" onPointerDown={(e) => controls.start(e)}><div className="grab" /></div>
+              {title && (
+                <div className="between" style={{ paddingBottom: 14 }}>
+                  <h2>{title}</h2>
+                  <button className="icon-btn" style={{ width: 34, height: 34 }} onClick={onClose} aria-label="Close"><X size={18} /></button>
+                </div>
+              )}
+            </div>
             {children}
           </motion.div>
         </>

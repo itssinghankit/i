@@ -34,6 +34,8 @@ export function useLearnings(refreshKey) {
     reorderCategories: (next) => setCategories(next),
     saveCategoryOrder: (next) => learningsApi.reorderCategories(next.map((c) => c._id)),
 
+    // A learning came back changed from elsewhere (e.g. ✨ explained): show the new copy.
+    replace: (row) => setLearnings((x) => x.map((l) => (l._id === row._id ? { ...l, ...row } : l))),
     add: async (l) => { const row = await learningsApi.create(l); setLearnings((x) => [...x, row]); return row; },
     edit: async (id, patch) => {
       const moved = patch.categoryId; // moving to another category puts it at the end there

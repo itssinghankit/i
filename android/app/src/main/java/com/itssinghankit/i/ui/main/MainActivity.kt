@@ -11,6 +11,10 @@ import android.os.Bundle
 import android.view.View
 import android.view.ViewGroup
 import android.view.animation.AnticipateInterpolator
+import android.net.ConnectivityManager
+import android.net.Network
+import android.webkit.ValueCallback
+import android.webkit.WebChromeClient
 import android.webkit.WebResourceError
 import android.webkit.WebResourceRequest
 import android.webkit.WebResourceResponse
@@ -57,11 +61,14 @@ class MainActivity : AppCompatActivity(), WebAppBridge.Host {
     private var waitingForInstallPermission = false
     private var safe = floatArrayOf(0f, 0f, 0f, 0f) // status / gesture bar sizes in CSS px: top, bottom, left, right
     private var keyboard = 0f                          // on-screen keyboard height in CSS px (0 = closed)
+    private lateinit var photos: PhotoPicker
+    private var offline = false                        // the internet dropped; reload when it's back
 
     @SuppressLint("SetJavaScriptEnabled")
     override fun onCreate(savedInstanceState: Bundle?) {
         setupSplash()
         super.onCreate(savedInstanceState)
+        photos = PhotoPicker(this)
 
         web = WebView(this).apply {
             settings.javaScriptEnabled = true
@@ -70,6 +77,11 @@ class MainActivity : AppCompatActivity(), WebAppBridge.Host {
             overScrollMode = WebView.OVER_SCROLL_NEVER
             addJavascriptInterface(WebAppBridge(this@MainActivity), "Android")
             webViewClient = PageClient()
+            // The page's "Take a photo" / "Choose from gallery" buttons (Learning from a photo).
+            webChromeClient = object : WebChromeClient() {
+                override fun onShowFileChooser(view: WebView, callback: ValueCallback<Array<android.net.Uri>>, params: FileChooserParams) =
+                    photos.open(callback, params)
+            }
         }
         // Plain full-screen container: every touch (scroll, drag handles, swipes) goes straight to the page.
         root = FrameLayout(this).apply {
@@ -86,6 +98,7 @@ class MainActivity : AppCompatActivity(), WebAppBridge.Host {
         })
 
         observeViewModel()
+        watchInternet()
         vm.start(intent?.getStringExtra(EXTRA_ROUTE))
         if (BuildConfig.DEBUG && intent?.getBooleanExtra(EXTRA_PREVIEW_UPDATE, false) == true) vm.previewUpdate()
         if (BuildConfig.DEBUG && intent?.getBooleanExtra(EXTRA_PIN_WIDGET, false) == true) {
@@ -93,6 +106,27 @@ class MainActivity : AppCompatActivity(), WebAppBridge.Host {
             getSystemService(android.appwidget.AppWidgetManager::class.java).requestPinAppWidget(
                 android.content.ComponentName(this, TodayWidgetProvider::class.java), null, null)
         }
+    }
+
+    /**
+     * Opened without internet (the "can't load" page) and the internet comes back: load the app by itself.
+     * Already loaded: tell the page to fetch fresh data (it also listens for the browser's own "online" event).
+     * Only acts when going from offline to online, not on every network change.
+     */
+    private fun watchInternet() {
+        val cm = getSystemService(ConnectivityManager::class.java) ?: return
+        offline = cm.activeNetwork == null
+        cm.registerDefaultNetworkCallback(object : ConnectivityManager.NetworkCallback() {
+            override fun onLost(network: Network) { offline = true }
+            override fun onAvailable(network: Network) {
+                if (!offline) return
+                offline = false
+                runOnUiThread {
+                    if (vm.state.value.error != null) vm.retry()
+                    else web.evaluateJavascript("window.iRefresh && window.iRefresh()", null)
+                }
+            }
+        })
     }
 
     // ---------- draw the ViewModel's state ----------

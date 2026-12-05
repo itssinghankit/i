@@ -1,5 +1,5 @@
 import { m as motion } from 'framer-motion';
-import { Check, Sheet, Empty } from '../../components';
+import { Check, Sheet, Empty, SheetFoot } from '../../components';
 import { mins, clockTime, fmt, todayKey } from '../../lib';
 
 // Opens from the Becoming card on Today: every routine habit of this Becoming for the day,
@@ -38,12 +38,14 @@ export default function BecomingSheet({ open, onClose, becoming, date, onToggleH
                   </div>
                 ))}
               </div>
-              <motion.button whileTap={{ scale: 0.97 }} className="primary-btn" style={{ marginTop: 16 }} onClick={onToggleAll}>
-                {left === 0 ? 'Untick all' : `Tick all ${habits.length}`}
-              </motion.button>
-              <div className="tiny faint" style={{ textAlign: 'center', marginTop: 8 }}>
-                {left === 0 ? 'All done for the day 🎉' : `${left} of ${habits.length} left`}
-              </div>
+              <SheetFoot>
+                <motion.button whileTap={{ scale: 0.97 }} className="primary-btn" onClick={onToggleAll}>
+                  {left === 0 ? 'Untick all' : `Tick all ${habits.length}`}
+                </motion.button>
+                <div className="tiny faint" style={{ textAlign: 'center', marginTop: 8 }}>
+                  {left === 0 ? 'All done for the day 🎉' : `${left} of ${habits.length} left`}
+                </div>
+              </SheetFoot>
             </>
           )}
         </>

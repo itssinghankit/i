@@ -2,7 +2,7 @@
 import { useEffect, useState } from 'react';
 import { Reorder } from 'framer-motion';
 import { Trash2, Check as CheckIcon } from 'lucide-react';
-import { Sheet, EmojiPicker, COLORS, LEARN_EMOJIS } from '../../components';
+import { Sheet, EmojiPicker, COLORS, LEARN_EMOJIS, SheetFoot } from '../../components';
 import ReorderRow from '../../components/ReorderRow.jsx';
 import { buzz } from '../../lib';
 
@@ -53,12 +53,12 @@ export default function CategoriesSheet({ open, onClose, store }) {
       <div className="row" style={{ gap: 10, flexWrap: 'wrap' }}>
         {COLORS.map((c) => <button key={c} className={`swatch ${f.color === c ? 'on' : ''}`} style={{ background: c }} onClick={() => setF({ ...f, color: c })} aria-label={c} />)}
       </div>
-      <div style={{ display: 'grid', gridTemplateColumns: editId ? '1fr auto' : '1fr', gap: 10, marginTop: 18 }}>
+      <SheetFoot style={{ display: 'grid', gridTemplateColumns: editId ? '1fr auto' : '1fr', gap: 10 }}>
         <button className="primary-btn" onClick={save} disabled={!f.title.trim()} style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8 }}>
           <CheckIcon size={18} /> {editId ? 'Save category' : 'Add category'}
         </button>
         {editId && <button className="ghost-btn" style={{ height: 50 }} onClick={() => { setEditId(null); setF(blank); }}>Cancel</button>}
-      </div>
+      </SheetFoot>
     </Sheet>
   );
 }

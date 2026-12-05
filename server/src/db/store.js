@@ -92,6 +92,10 @@ class MongoStore {
       this.c('resolutions').createIndex({ userId: 1, year: 1 }),
       this.c('routine').createIndex({ userId: 1 }),
       this.c('learnings').createIndex({ userId: 1, categoryId: 1, order: 1 }),
+      this.c('learnings').createIndex({ userId: 1, bookId: 1 }),
+      this.c('books').createIndex({ userId: 1 }),
+      this.c('scriptProjects').createIndex({ userId: 1 }),
+      this.c('scriptSubs').createIndex({ userId: 1, projectId: 1 }),
       this.c('learnCategories').createIndex({ userId: 1, order: 1 }),
       this.c('users').createIndex({ googleSub: 1 }, { unique: true }),
     ]);
@@ -99,7 +103,7 @@ class MongoStore {
 }
 
 // Collections that hold one person's data. "users" is shared and never scoped.
-export const COLLECTIONS = ['routine', 'days', 'todos', 'weeklyHabits', 'wantToBe', 'resolutions', 'needsWants', 'settings', 'learnCategories', 'learnings'];
+export const COLLECTIONS = ['routine', 'days', 'todos', 'weeklyHabits', 'wantToBe', 'resolutions', 'needsWants', 'settings', 'learnCategories', 'learnings', 'books', 'scriptProjects', 'scriptSubs', 'usage'];
 
 // One shared store per process. On Vercel a warm function reuses it, so it doesn't reconnect on every request.
 let storePromise = null;

@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { m as motion } from 'framer-motion';
 import { Plus, Trash2, Star, Target, Pencil } from 'lucide-react';
 import { api, keepIfSame, todayKey, buzz, mins, clockTime } from '../../lib';
-import { Sheet, Empty, MUSIC, EmojiPicker, MoonBall } from '../../components';
+import { Sheet, Empty, MUSIC, EmojiPicker, MoonBall, SheetFoot } from '../../components';
 
 // ---------- Who I want to be ----------
 // Each Becoming (e.g. "Travel filmmaker") is a category of routine habits (Editing, Shooting…).
@@ -116,7 +116,7 @@ function EditWantToBe({ row, routine, onClose, onSaved }) {
       </div>
       <label className="field-label">Icon</label>
       <EmojiPicker value={f.emoji} onChange={(e) => setF((x) => ({ ...x, emoji: e }))} options={['🌟', '🎬', '✈️', '💪', '✍️', '💰', '🧘', '🎨', '🧑‍🍳', '🌍', '🎤', '🧑‍💻', '📖', '❤️', '🏆', '🎹', '🚀', ...MUSIC.slice(0, 6)]} />
-      <motion.button whileTap={{ scale: 0.97 }} className="primary-btn" style={{ marginTop: 20 }} onClick={save}>Save</motion.button>
+      <SheetFoot><motion.button whileTap={{ scale: 0.97 }} className="primary-btn" onClick={save}>Save</motion.button></SheetFoot>
     </Sheet>
   );
 }

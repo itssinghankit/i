@@ -14,6 +14,9 @@ import { weeklyHabitsModule } from './modules/weeklyHabits.js';
 import { insightsModule } from './modules/insights.js';
 import { widgetModule } from './modules/widget.js';
 import { learnCategoriesModule, learningsModule } from './modules/learnings.js';
+import { booksModule, ocrModule } from './modules/books.js';
+import { scriptProjectsModule, scriptSubsModule, usageModule } from './modules/scripts.js';
+import { geminiClient } from './lib/gemini.js';
 import { authModule, requireUser } from './modules/auth.js';
 import { scopedStore } from './db/scoped.js';
 import { googleVerifier } from './auth/google.js';
@@ -34,9 +37,14 @@ const MODULES = [
   ['/widget', widgetModule],
   ['/learnCategories', learnCategoriesModule],
   ['/learnings', learningsModule],
+  ['/books', booksModule],
+  ['/ocr', ocrModule],
+  ['/scriptProjects', scriptProjectsModule],
+  ['/scriptSubs', scriptSubsModule],
+  ['/usage', usageModule],
 ];
 
-// options.verifyGoogleToken lets tests replace the real Google check.
+// options.verifyGoogleToken and options.gemini let tests replace the real Google check and Gemini.
 export function createApp(baseStore, options = {}) {
   if (config.authRequired && config.sessionSecret.length < 32) {
     throw new Error('SESSION_SECRET must be set (32+ characters) when GOOGLE_CLIENT_ID is set');
@@ -44,10 +52,12 @@ export function createApp(baseStore, options = {}) {
   // Every feature sees only the signed-in person's data (see db/scoped.js).
   const store = scopedStore(baseStore);
   const verifyGoogleToken = options.verifyGoogleToken || (config.authRequired ? googleVerifier(config.googleClientIds) : null);
-  const ctx = { store, config, verifyGoogleToken, progress: progressService(store) };
+  const gemini = options.gemini || geminiClient(config);
+  const ctx = { store, config, verifyGoogleToken, gemini, progress: progressService(store) };
   const app = express();
   app.use(cors(config.corsOrigins.length ? { origin: config.corsOrigins } : undefined));
-  app.use(express.json({ limit: '100kb' }));
+  // Small JSON everywhere; /ocr (photos) parses its own body with a bigger limit.
+  app.use((req, res, next) => (/\/ocr\/?$/.test(req.path) ? next() : express.json({ limit: '100kb' })(req, res, next)));
 
   const api = express.Router();
   api.get('/health', (req, res) => res.json({ ok: true, store: store.kind(), canReset: config.allowReset, authRequired: config.authRequired }));
@@ -74,7 +84,8 @@ export function createApp(baseStore, options = {}) {
 
   // Errors with a status (e.g. 400 'category not found') keep it; anything else is a 500.
   app.use((err, req, res, _next) => {
-    const status = err.status && err.status < 500 ? err.status : 500;
+    // 4xx keep their status; so do 502/503/504 from services we call (e.g. "Gemini key not set"). Anything else is a 500.
+    const status = err.status && (err.status < 500 || [502, 503, 504].includes(err.status)) ? err.status : 500;
     if (status === 500) console.error(err);
     res.status(status).json({ error: err.message });
   });

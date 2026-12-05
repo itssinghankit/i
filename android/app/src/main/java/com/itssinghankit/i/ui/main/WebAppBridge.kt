@@ -21,6 +21,8 @@ class WebAppBridge(private val host: Host) {
     }
 
     @JavascriptInterface fun appVersion(): String = BuildConfig.VERSION_NAME
+    /** True in the debug (test) app: the page then doesn't count tab taps (only the real app does). */
+    @JavascriptInterface fun isDebug(): Boolean = BuildConfig.DEBUG
     @JavascriptInterface fun refreshWidget() = host.refreshWidget()
     /** Light page → dark status icons; dark page (sign-in) → white icons. */
     @JavascriptInterface fun setLightBars(light: Boolean) = host.setLightBars(light)

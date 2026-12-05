@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { m as motion } from 'framer-motion';
 import { api, todayKey, addDays, fmt, buzz, mins } from '../../lib';
-import { Sheet, TimePicker, TimeOfDay } from '../../components';
+import { Sheet, TimePicker, TimeOfDay, SheetFoot } from '../../components';
 
 // New to-do.
 //   Type:  Just this day (daily, default) or All-time (shows every day until you tick it)
@@ -94,9 +94,11 @@ export default function AddTodoSheet({ target, onClose, onSaved }) {
         <label className="field-label">Time (optional)</label>
         <TimeOfDay value={time} onChange={setTime} minutes={minutes} />
         {error && <div className="no-time-msg" style={{ marginTop: 10 }}>{error}</div>}
-        <motion.button whileTap={noTime ? undefined : { scale: 0.97 }} className="primary-btn" style={{ marginTop: 18, opacity: noTime || !title.trim() ? 0.5 : 1 }} disabled={noTime}>
-          {noTime ? 'Not enough time' : 'Add to-do'}
-        </motion.button>
+        <SheetFoot>
+          <motion.button whileTap={noTime ? undefined : { scale: 0.97 }} className="primary-btn" style={{ opacity: noTime || !title.trim() ? 0.5 : 1 }} disabled={noTime}>
+            {noTime ? 'Not enough time' : 'Add to-do'}
+          </motion.button>
+        </SheetFoot>
       </form>
     </Sheet>
   );

@@ -13,4 +13,5 @@ export const learningsApi = {
   update: (id, patch) => api.patch(`/learnings/${id}`, patch),
   remove: (id) => api.del(`/learnings/${id}`),
   reorder: (categoryId, ids) => api.post('/learnings/reorder', { categoryId, ids }),
+  explain: (id) => api.post(`/learnings/${id}/explain`), // Gemini; returns the learning with .explain
 };
