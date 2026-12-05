@@ -4,7 +4,7 @@
 
 # i
 
-**Grow 1% every day.** Your daily routine, to-dos, habits and goals in one colourful app, with a home-screen widget.
+**Grow 1% every day.** Your daily routine, to-dos, habits, learnings, books and video scripts in one colourful app, with a home-screen widget and Gemini help.
 
 [**Open the live app →**](https://i-chi-amber.vercel.app) &nbsp;·&nbsp; Android: see [Releases](https://github.com/itssinghankit/i/releases) &nbsp;·&nbsp; by **itssinghankit**
 
@@ -28,6 +28,8 @@
 | Routine / To-do tabs, today's %, rows in each item's colour; tap a row to tick it |
 
 </div>
+
+The video was made before Books and Script were added (see [Script](#script-voice-over-for-travel-videos) and [Books and Gemini](#books-and-gemini) below).
 
 **In the video, in order:**
 1. **Today:** tilt the phone and the circle on the cards rolls like a ball on the moon.
@@ -53,7 +55,13 @@
 | **Becoming** (who you want to be) = a group of routine habits; tick it to tick them all, tap it to see each one | Today card, More → Who I want to be |
 | **Habit of the week**, picked from your routine; turn on extra days (e.g. Sunday) or delete it | 🌱 button |
 | **Learnings**: what life taught you, in categories (Life, Communication, Music 🎸…) | Learn tab |
-| Resolutions per year, Needs vs Wants (with ₹ totals) | Goals tab, More |
+| **✨ Explain** a learning: Gemini gives it in short, an example, and where it helps | Learn → open a learning → ✨ |
+| **Learning from a photo**: Gemini reads the text; tap the lines you want, like Google Lens | Learn → + → 📷 |
+| **Books**: what you read, when, and the learnings from each one | More → Books |
+| **Book summary** by Gemini: your learnings + what the book is about + **more learnings** you haven't saved yet (tap + to save) | Book page → Generate summary |
+| **Script**: voice-over scripts for travel videos, in projects → sub-projects, with script and scene boxes | Script tab |
+| **✨ Rewrite** a script line: 3 better versions in the same language (Hinglish stays Hinglish), that continue the story; or type what you want ("funnier") | Script → swipe a box right |
+| Resolutions per year, Needs vs Wants (with ₹ totals) | More → Goals, More → Needs vs Wants |
 | Week chart and colour-coded calendar | 📊 button, 📅 button |
 | **Insights**: the app reads your last 14 days and suggests changes | More → Insights |
 | **Daily record**: every night at 11:59 PM IST each person's full day is saved (missed nights filled in) | Automatic (Vercel Cron) |
@@ -61,6 +69,8 @@
 | The circle on the habit cards **rolls when you tilt the phone** | Today |
 | Emoji and music icons (🎵 🎸 🎹 🥁 🎧 …), 19 colours for routine items and categories | Any picker |
 | **Light / dark mode** (Auto follows the phone); the widget follows it too | More → Account → Appearance |
+| **Pull down to refresh** any tab; the app reloads by itself when you're back online | Every tab |
+| Bottom sheets keep their title on top and their Save button at the bottom, always visible | Every sheet |
 
 ### Becoming and the habit of the week
 
@@ -88,6 +98,48 @@ flowchart LR
 ```
 
 The record (`days.snapshot`) keeps every habit and to-do of the day, its time, whether it was done, the % and the day plan. Days you didn't open the app are saved too.
+
+### Script (voice-over for travel videos)
+
+Projects ("Ladakh trip") hold sub-projects ("Day 1 – Leh"). A sub-project has a video title and a list of boxes:
+
+- **Script box**: a line you say in the voice-over.
+- **Scene box** (see-through): notes about the shot, place or mood. Not read out.
+
+| Gesture | What happens |
+|---|---|
+| 👆👆 Double-tap empty space | Adds a script box where you tapped |
+| 👆👆👆 Triple-tap empty space | Adds a scene box |
+| 👈 Swipe a box left | Asks **"Delete this section?"**; deleted only if you tap Delete |
+| 👉 Swipe a script box right | ✨ Gemini writes 3 better versions; tap one to use it, or Cancel |
+| ✍️ Tap a box | Edit it; the box you're typing in glows violet. Everything saves by itself |
+| ⋮ (top right) | Shows these gestures |
+
+```mermaid
+flowchart LR
+    S["Swipe a script box right"] --> F["App saves the latest text"]
+    F --> P["POST /scriptSubs/:id/rewrite<br/>{ blockId, text, ask? }"]
+    P --> C["Server sends Gemini: video title +<br/>the whole script in order (the line marked)<br/>+ your wish, if typed"]
+    C --> G["Gemini: 3 versions, same language,<br/>everyday Hinglish, continue the story,<br/>don't repeat earlier lines"]
+    G --> R["Sheet: Version 1 · 2 · 3<br/>tap one → it replaces the box"]
+```
+
+On the phone, swipes use touch events (Android cancels normal dragging on text boxes), and the app turns off the long-press magnifier on this page through `window.Android.setLongPressSelect(false)`. That part needs app version **1.1.1** or newer.
+
+### Books and Gemini
+
+```mermaid
+flowchart LR
+    B["Book page<br/>(More → Books)"] -- "Generate summary" --> S["POST /books/:id/summary"]
+    S --> G["Gemini: your learnings from this book<br/>+ about the book and author (Google search)<br/>+ more learnings you haven't saved"]
+    G --> D[("Saved on the book<br/>opening it again is free")]
+    L["A learning"] -- "✨" --> E["POST /learnings/:id/explain<br/>in short · example · where it helps"]
+    P["📷 photo"] -- "POST /ocr" --> O["Text lines → tap the ones you want"]
+```
+
+- All Gemini calls go through `server/src/lib/gemini.js`, using the `GEMINI_API_KEY` from your server settings.
+- It uses fast "Flash-Lite" models. If one is busy or slow, it tries the next one (`GEMINI_FALLBACK_MODELS`).
+- If the free Google search quota runs out, the summary is made without search, and the page says so.
 
 ### Learnings
 
@@ -163,15 +215,16 @@ sequenceDiagram
 i/
 ├── web/src/                    React screens (Vite)
 │   ├── app/                    App shell (tabs, keep-alive screens), AuthGate
-│   ├── features/<feature>/     one folder per feature: today, routine, learnings, goals, habits, todos, account
+│   ├── features/<feature>/     one folder per feature: today, routine, learnings, script, books, goals, habits, todos, account
 │   │   └── learnings/          api.js (calls) → useLearnings.js (state) → LearningsScreen / LearningSheet / …
 │   ├── components/             shared UI: Sheet, Check, Ring, ReorderRow, EmojiPicker, palette (colours, emoji, music icons)
 │   └── lib/                    api client + login token, dates, formatting, haptics
 ├── server/                     Node + Express
 │   ├── src/app.js              list of features → add one line per new feature
-│   ├── src/modules/            one file per feature (days, lists, learnings, insights, auth, widget…)
+│   ├── src/modules/            one file per feature (days, lists, learnings, books, scripts, insights, auth, widget…)
+│   ├── src/lib/gemini.js       every Gemini call (summary, explain, photo text, rewrite) + model fallback
 │   ├── src/db/                 storage (MongoDB or local file) + per-user scoping
-│   └── test/                   29 API tests (incl. two users kept apart, Today rules, nightly save)
+│   └── test/                   46 API tests (incl. two users kept apart, Today rules, nightly save, books, scripts, Gemini)
 ├── api/index.js                Vercel entry: runs the same Express app
 ├── vercel.json                 Vercel build + routing + nightly Cron (11:59 PM IST)
 ├── android/                    Android app (MVVM, see below)
@@ -221,7 +274,7 @@ android/app/src/main/java/com/itssinghankit/i/
 
 ## Run it on your Mac
 
-No database needed: it runs on a local file with dummy data.
+No database needed: it runs on a local file with dummy data. For the ✨ Gemini features, put `GEMINI_API_KEY=...` in `server/.env` (it is never committed).
 
 ```bash
 cd i/web && npm install && npm run build
@@ -265,7 +318,7 @@ buildTypes {
 flowchart TD
     E["Edit code"] --> C["git commit"]
     C --> P["git push (master)"]
-    P --> CI["GitHub CI<br/>29 tests + APK build"]
+    P --> CI["GitHub CI<br/>46 tests + APK build"]
     P --> V["Vercel deploy<br/>screens + server together, ~20 s"]
     V --> L["Live for everyone.<br/>Phone shows it on next open"]
     C --> Q{"Changed android/?"}
@@ -318,6 +371,8 @@ Rules: always go **up**, and use `vMAJOR.MINOR.PATCH` with each part below 100. 
 | `MONGODB_URI` | ✅ | Atlas connection link (with password; `@` in the password written as `%40`) |
 | `SESSION_SECRET` | ✅ | Long random text that signs login tokens (32+ characters) |
 | `CRON_SECRET` | ✅ | Long random text the nightly save checks (`openssl rand -hex 32`); Vercel Cron sends it automatically |
+| `GEMINI_API_KEY` | for ✨ features | Free key from Google AI Studio (aistudio.google.com → Get API key). Without it, Gemini features say "not set" |
+| `GEMINI_MODEL` / `GEMINI_FALLBACK_MODELS` | no | Default `gemini-3.5-flash-lite`, then `gemini-flash-lite-latest,gemini-3.1-flash-lite` |
 | `APP_TZ` | no | Time zone for "today" (default `Asia/Kolkata`) |
 | `SEED_DEMO` / `ALLOW_RESET` | no | Dummy data / reset button (off on real databases) |
 
@@ -348,3 +403,5 @@ Rules: always go **up**, and use `vMAJOR.MINOR.PATCH` with each part below 100. 
 | `{"error":"database not reachable"}` | Wrong `MONGODB_URI` or Atlas network access | Check the link (one `@`), Atlas → Network Access has `0.0.0.0/0` |
 | Widget: "Sign in to see your day" | No login saved on the phone | Open the app and sign in once |
 | APK won't install over the old one | Signed with a different key | Always build through `release.yml` with the same key |
+| ✨ says "Gemini is not set" | No `GEMINI_API_KEY` on the server | Add it in Vercel (or `server/.env`), then redeploy / restart |
+| Magnifier bubble still shows on Script | App older than 1.1.1 | Update the app (the in-app prompt, or Releases) |
