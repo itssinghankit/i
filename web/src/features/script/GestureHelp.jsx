@@ -4,7 +4,7 @@ import { Sheet } from '../../components';
 const GESTURES = [
   ['👆👆', 'Double-tap empty space', 'Adds a script box (what you say) right where you tapped.'],
   ['👆👆👆', 'Triple-tap empty space', 'Adds a scene box (see-through): notes about the shot, place or mood. Not part of the voice-over.'],
-  ['👈', 'Swipe a box left', 'Deletes it. "Undo" shows at the bottom for 5 seconds.'],
+  ['👈', 'Swipe a box left', 'Asks "Delete this section?" first. It is deleted only if you tap Delete.'],
   ['👉', 'Swipe a script box right', '✨ Gemini writes 3 better ways to say it, in the same language, like a real person telling a story. Tap one to use it, or Cancel to keep yours.'],
   ['✍️', 'Tap a box', 'Edit its text. Everything saves by itself.'],
 ];

@@ -18,11 +18,17 @@ class WebAppBridge(private val host: Host) {
         fun saveSession(token: String)
         fun clearSession()
         fun saveThemeChoice(theme: String)
+        fun setLongPressSelect(on: Boolean)
     }
 
     @JavascriptInterface fun appVersion(): String = BuildConfig.VERSION_NAME
     /** True in the debug (test) app: the page then doesn't count tab taps (only the real app does). */
     @JavascriptInterface fun isDebug(): Boolean = BuildConfig.DEBUG
+    /**
+     * Script page: false turns off Android's press-and-hold text selection (and its round magnifier, which popped
+     * up while swiping boxes); true turns it back on when the page closes. Other pages keep normal copy / paste.
+     */
+    @JavascriptInterface fun setLongPressSelect(on: Boolean) = host.setLongPressSelect(on)
     @JavascriptInterface fun refreshWidget() = host.refreshWidget()
     /** Light page → dark status icons; dark page (sign-in) → white icons. */
     @JavascriptInterface fun setLightBars(light: Boolean) = host.setLightBars(light)

@@ -2,13 +2,13 @@
 // Then the video's title, then the boxes:
 //   double-tap empty space  → a new script box (the voice-over), placed where you tapped
 //   triple-tap empty space  → a scene box (see-through; notes about the shot, not read out)
-//   swipe a box left        → delete it (Undo shows for a few seconds)
+//   swipe a box left        → asks "Delete this section?" first; deleted only if you tap Delete
 //   swipe a script box right→ ✨ 3 better, human, storytelling ways to say it, in the same language
 // Everything saves by itself shortly after you stop typing (and when you leave the page).
 import { memo, useCallback, useEffect, useRef, useState } from 'react';
 import { m as motion, AnimatePresence, useMotionValue, useTransform, animate } from 'framer-motion';
 import { MoreVertical, Trash2, Sparkles, Clapperboard } from 'lucide-react';
-import { Page } from '../../components';
+import { Page, Sheet, SheetFoot } from '../../components';
 import { buzz } from '../../lib';
 import { scriptApi, newId } from './api.js';
 import RewriteSheet from './RewriteSheet.jsx';
@@ -25,16 +25,64 @@ function Grow({ value, onChange, autoFocus, placeholder, className }) {
 }
 
 // One box. Drag it sideways: left past SWIPE = delete; right past SWIPE = rewrite (script boxes only).
+// Phones: a swipe that starts on a box's text is grabbed by Android (it cancels the page's pointer events after
+// ~16 ms), so on touch screens the swipe is read from the raw touch movement instead: once the finger moves more
+// sideways than up/down, the box keeps the gesture (preventDefault) and slides with it. Up/down still scrolls.
+// Mouse (computer): framer-motion's drag does the same job.
+const TOUCH = typeof window !== 'undefined' && window.matchMedia?.('(pointer: coarse)').matches;
+
+// One box. Swipe it sideways: left past SWIPE = delete; right past SWIPE = rewrite (script boxes only).
 const Box = memo(function Box({ block, focus, onText, onDelete, onRewrite }) {
   const x = useMotionValue(0);
   const delOpacity = useTransform(x, [-SWIPE, -20, 0], [1, 0.3, 0]);
   const aiOpacity = useTransform(x, [0, 20, SWIPE], [0, 0.3, 1]);
   const scene = block.kind === 'scene';
-  const end = (_, info) => {
-    if (info.offset.x < -SWIPE) { buzz(25); animate(x, -500, { duration: 0.18 }).then(() => onDelete(block)); return; }
-    if (info.offset.x > SWIPE && !scene) { buzz(15); onRewrite(block); }
+  const box = useRef(null);
+  // Latest values for the touch handlers (they are attached once).
+  const latest = useRef({});
+  latest.current = { block, scene, onDelete, onRewrite };
+
+  const finish = (dx) => {
+    const { block: b, scene: sc, onDelete: del, onRewrite: rw } = latest.current;
+    if (dx < -SWIPE) { buzz(25); animate(x, 0, { type: 'spring', stiffness: 500, damping: 35 }); del(b); return; } // asks first
+    if (dx > SWIPE && !sc) { buzz(15); rw(b); }
     animate(x, 0, { type: 'spring', stiffness: 500, damping: 35 });
   };
+
+  useEffect(() => {
+    const el = box.current;
+    if (!el || !TOUCH) return undefined;
+    let sx = 0, sy = 0, dir = null, dx = 0, passed = false;
+    const start = (e) => { if (e.touches.length !== 1) { dir = 'v'; return; } sx = e.touches[0].clientX; sy = e.touches[0].clientY; dir = null; dx = 0; passed = false; };
+    const move = (e) => {
+      if (dir === 'v' || e.touches.length !== 1) return;
+      const mx = e.touches[0].clientX - sx, my = e.touches[0].clientY - sy;
+      if (!dir) {
+        if (Math.abs(mx) > 8 && Math.abs(mx) > Math.abs(my) * 1.2) { dir = 'h'; document.activeElement?.blur?.(); }
+        else if (Math.abs(my) > 8) { dir = 'v'; return; } // a scroll: leave it to the page
+        else return;
+      }
+      if (e.cancelable) e.preventDefault(); // this sideways gesture is ours, not Android's
+      // Right swipes on a scene box only wobble (scenes can't be rewritten).
+      const { scene: sc } = latest.current;
+      dx = mx > 0 && sc ? mx * 0.25 : mx;
+      x.set(Math.abs(dx) > SWIPE ? Math.sign(dx) * (SWIPE + (Math.abs(dx) - SWIPE) * 0.5) : dx);
+      const over = Math.abs(dx) > SWIPE;
+      if (over !== passed) { passed = over; if (over) buzz(8); }
+    };
+    const end = () => { if (dir === 'h') finish(dx); dir = null; };
+    el.addEventListener('touchstart', start, { passive: true });
+    el.addEventListener('touchmove', move, { passive: false });
+    el.addEventListener('touchend', end);
+    el.addEventListener('touchcancel', end);
+    return () => {
+      el.removeEventListener('touchstart', start);
+      el.removeEventListener('touchmove', move);
+      el.removeEventListener('touchend', end);
+      el.removeEventListener('touchcancel', end);
+    };
+  }, []);
+
   return (
     <motion.div data-box layout="position" initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, height: 0, marginBottom: 0 }}
       transition={{ duration: 0.2 }} className="sbox-wrap">
@@ -42,7 +90,8 @@ const Box = memo(function Box({ block, focus, onText, onDelete, onRewrite }) {
         <motion.span style={{ opacity: aiOpacity }} className="sbox-hint ai">{scene ? '' : <><Sparkles size={16} /> Rewrite</>}</motion.span>
         <motion.span style={{ opacity: delOpacity }} className="sbox-hint del"><Trash2 size={16} /> Delete</motion.span>
       </div>
-      <motion.div className={`sbox ${scene ? 'scene' : ''}`} style={{ x }} drag="x" dragDirectionLock dragConstraints={{ left: 0, right: 0 }} dragElastic={0.7} onDragEnd={end}>
+      <motion.div ref={box} className={`sbox ${scene ? 'scene' : ''}`} style={{ x }}
+        {...(TOUCH ? {} : { drag: 'x', dragDirectionLock: true, dragConstraints: { left: 0, right: 0 }, dragElastic: 0.7, onDragEnd: (_, info) => finish(info.offset.x) })}>
         {scene && <div className="sbox-label"><Clapperboard size={13} /> Scene</div>}
         <Grow className="sbox-text" value={block.text} autoFocus={focus} placeholder={scene ? 'What we see: the shot, place, mood…' : 'What you say here…'} onChange={(t) => onText(block.id, t)} />
       </motion.div>
@@ -55,7 +104,7 @@ export default function ScriptEditor({ sub, open, onClose, onSaved }) {
   const [blocks, setBlocks] = useState([]);
   const [focusId, setFocusId] = useState(null);
   const [status, setStatus] = useState('');        // '' | 'saving' | 'saved' | 'error'
-  const [undo, setUndo] = useState(null);           // { block, index } just deleted
+  const [confirmDel, setConfirmDel] = useState(null); // the box you swiped left: "Delete this section?"
   const [rewriting, setRewriting] = useState(null); // the script box being rewritten
   const [help, setHelp] = useState(false);
   const loaded = useRef(false);
@@ -67,9 +116,17 @@ export default function ScriptEditor({ sub, open, onClose, onSaved }) {
   useEffect(() => {
     if (!open || !sub) return;
     loaded.current = false;
-    setTitle(sub.scriptTitle || ''); setBlocks(sub.blocks || []); setStatus(''); setUndo(null); setFocusId(null);
+    setTitle(sub.scriptTitle || ''); setBlocks(sub.blocks || []); setStatus(''); setConfirmDel(null); setFocusId(null);
     setTimeout(() => { loaded.current = true; }, 0);
   }, [open, sub?._id]);
+
+  // While a script is open, ask the Android app to turn off press-and-hold text selection: it popped up Android's
+  // round magnifier while swiping boxes. Turned back on when the page closes. (Older apps / browsers: nothing happens.)
+  useEffect(() => {
+    if (!open) return undefined;
+    try { window.Android?.setLongPressSelect?.(false); } catch { /* older app */ }
+    return () => { try { window.Android?.setLongPressSelect?.(true); } catch { /* older app */ } };
+  }, [open]);
 
   // Save a little after the last change, and right away when leaving.
   const flush = useCallback(async () => {
@@ -100,35 +157,27 @@ export default function ScriptEditor({ sub, open, onClose, onSaved }) {
     setBlocks((b) => [...b.slice(0, at), block, ...b.slice(at)]);
     setFocusId(block.id);
   };
-  const isEmptySpace = (t) => !t.closest('[data-box], input, textarea, button, .undo-bar');
+  const isEmptySpace = (t) => !t.closest('[data-box], input, textarea, button');
   const down = (e) => { taps.current.downX = e.clientX; taps.current.downY = e.clientY; };
   const up = (e) => {
     const tp = taps.current;
     if (!isEmptySpace(e.target) || Math.hypot(e.clientX - tp.downX, e.clientY - tp.downY) > 12) return; // a scroll, not a tap
     const now = performance.now();
-    tp.n = now - tp.t < 330 && Math.hypot(e.clientX - tp.x, e.clientY - tp.y) < 45 ? tp.n + 1 : 1;
+    tp.n = now - tp.t < 400 && Math.hypot(e.clientX - tp.x, e.clientY - tp.y) < 60 ? tp.n + 1 : 1; // real fingers: a bit slower, a bit wobbly
     tp.t = now; tp.x = e.clientX; tp.y = e.clientY;
     clearTimeout(tp.timer);
     const y = e.clientY;
     if (tp.n >= 3) { tp.n = 0; add('scene', y); return; }
-    if (tp.n === 2) tp.timer = setTimeout(() => { tp.n = 0; add('script', y); }, 330);
+    if (tp.n === 2) tp.timer = setTimeout(() => { tp.n = 0; add('script', y); }, 400);
   };
 
   const onText = useCallback((id, text) => setBlocks((b) => b.map((x) => (x.id === id ? { ...x, text } : x))), []);
-  const onDelete = useCallback((block) => {
-    setBlocks((b) => {
-      const index = b.findIndex((x) => x.id === block.id);
-      if (index >= 0) setUndo({ block, index });
-      return b.filter((x) => x.id !== block.id);
-    });
-  }, []);
-  useEffect(() => { if (!undo) return undefined; const t = setTimeout(() => setUndo(null), 5000); return () => clearTimeout(t); }, [undo]);
-  // Undo puts the text back as a fresh box (new id): the deleted one had been slid off-screen by the swipe.
-  const restore = () => { const back = { ...undo.block, id: newId() }; setBlocks((b) => [...b.slice(0, undo.index), back, ...b.slice(undo.index)]); setUndo(null); buzz(12); };
+  // Swipe left: ask first. Only "Delete" removes it.
+  const onDelete = useCallback((block) => setConfirmDel(block), []);
+  const reallyDelete = () => { const id = confirmDel.id; setBlocks((b) => b.filter((x) => x.id !== id)); setConfirmDel(null); buzz(25); };
   // Save what's on screen first: Gemini reads the whole script to continue the story without repeating it.
   const onRewrite = useCallback(async (block) => { if (!block.text.trim()) { buzz(40); return; } await flush(); setRewriting(block); }, [flush]);
 
-  const words = blocks.filter((b) => b.kind === 'script').reduce((n, b) => n + (b.text.trim() ? b.text.trim().split(/\s+/).length : 0), 0);
 
   return (
     <>
@@ -136,12 +185,7 @@ export default function ScriptEditor({ sub, open, onClose, onSaved }) {
         actions={<button className="icon-btn" onClick={() => setHelp(true)} aria-label="How the gestures work"><MoreVertical size={19} /></button>}>
         <div className="script-canvas" onPointerDown={down} onPointerUp={up}>
           <Grow className="script-title" value={title} onChange={setTitle} placeholder="Title of this video" />
-          <div className="tiny faint" style={{ margin: '2px 2px 14px', minHeight: 16 }}>
-            {[
-              status === 'saving' ? 'Saving…' : status === 'saved' ? 'Saved' : status === 'error' ? 'Not saved (offline?) · will retry' : '',
-              words > 0 ? `${words} words · about ${Math.max(1, Math.round(words / 2.5))} s to say` : '',
-            ].filter(Boolean).join(' · ')}
-          </div>
+          <div style={{ height: 14 }} />
           <div ref={listRef}>
             <AnimatePresence initial={false}>
               {blocks.map((b) => <Box key={b.id} block={b} focus={focusId === b.id} onText={onText} onDelete={onDelete} onRewrite={onRewrite} />)}
@@ -155,18 +199,22 @@ export default function ScriptEditor({ sub, open, onClose, onSaved }) {
             </div>
           )}
         </div>
-        <AnimatePresence>
-          {undo && (
-            <motion.div className="undo-bar" initial={{ y: 80, opacity: 0 }} animate={{ y: 0, opacity: 1 }} exit={{ y: 80, opacity: 0 }}>
-              <span>Box deleted</span>
-              <button onClick={restore}>Undo</button>
-            </motion.div>
-          )}
-        </AnimatePresence>
       </Page>
       <RewriteSheet sub={sub} block={rewriting} onClose={() => setRewriting(null)}
         onPick={(text) => { onText(rewriting.id, text); setRewriting(null); buzz(20); }} />
       <GestureHelp open={help} onClose={() => setHelp(false)} />
+      <Sheet open={!!confirmDel} onClose={() => setConfirmDel(null)} title={confirmDel?.kind === 'scene' ? 'Delete this scene?' : 'Delete this section?'}>
+        {confirmDel && (
+          <>
+            <div className="sbox-quote" style={{ maxHeight: 160, overflow: 'hidden' }}>{confirmDel.text.trim() || <span className="faint">(empty box)</span>}</div>
+            <div className="small muted" style={{ marginTop: 10 }}>This can't be undone.</div>
+            <SheetFoot style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
+              <button className="ghost-btn" style={{ height: 50, borderRadius: 16, fontSize: 15 }} onClick={() => setConfirmDel(null)}>Cancel</button>
+              <button style={{ height: 50, borderRadius: 16, background: '#e11d48', color: '#fff', fontWeight: 700, fontSize: 15 }} onClick={reallyDelete}>Delete</button>
+            </SheetFoot>
+          </>
+        )}
+      </Sheet>
     </>
   );
 }

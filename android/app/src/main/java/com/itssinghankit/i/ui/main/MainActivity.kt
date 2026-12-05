@@ -339,6 +339,12 @@ class MainActivity : AppCompatActivity(), WebAppBridge.Host {
     override fun googleSignOut() { lifecycleScope.launch { GoogleSignInClient.signOut(this@MainActivity) } }
     override fun saveSession(token: String) { vm.saveSession(token); refreshWidget() }
     override fun clearSession() { vm.clearSession(); refreshWidget() }
+    override fun setLongPressSelect(on: Boolean) = runOnUiThread {
+        // A long-click listener that "uses up" the long press stops the WebView from starting a text selection.
+        web.setOnLongClickListener(if (on) null else View.OnLongClickListener { true })
+        web.isLongClickable = on
+        web.isHapticFeedbackEnabled = on
+    }
     override fun saveThemeChoice(theme: String) {
         if (WidgetPrefs.setTheme(this, theme)) TodayWidgetProvider.rebuildAll(this)
         runOnUiThread { paintBackground() }
